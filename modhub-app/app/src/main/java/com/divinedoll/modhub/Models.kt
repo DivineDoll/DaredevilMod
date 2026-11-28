@@ -1,5 +1,6 @@
 package com.divinedoll.modhub
 
+import androidx.compose.runtime.Immutable
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -29,6 +30,7 @@ enum class Loader(val label: String, val modrinth: String, val cf: Int, val mrpa
 }
 
 /** Un proyecto (mod, textura, shader o modpack) de Modrinth o CurseForge. */
+@Immutable
 data class Project(
     val source: Source,
     val id: String,
@@ -43,6 +45,7 @@ data class Project(
 )
 
 /** Un archivo descargable de un proyecto. */
+@Immutable
 data class FileVersion(
     val source: Source,
     val projectId: String,
@@ -59,6 +62,7 @@ data class FileVersion(
     val requiredDeps: List<String>
 )
 
+@Immutable
 data class PackEntry(
     val source: String,
     val projectId: String,
@@ -99,6 +103,7 @@ data class PackEntry(
     }
 }
 
+@Immutable
 data class Pack(
     val id: String,
     val name: String,

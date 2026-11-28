@@ -1,5 +1,7 @@
 package com.divinedoll.modhub
 
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -122,13 +124,16 @@ object Modrinth {
     }
 
     suspend fun gameVersions(): List<String> {
-        val arr = JSONArray(Http.getString("$BASE/tag/game_version"))
-        val out = ArrayList<String>()
-        for (i in 0 until arr.length()) {
-            val o = arr.getJSONObject(i)
-            if (o.optString("version_type") == "release") out += o.getString("version")
+        val body = Http.getString("$BASE/tag/game_version")
+        return withContext(Dispatchers.Default) {
+            val arr = JSONArray(body)
+            val out = ArrayList<String>()
+            for (i in 0 until arr.length()) {
+                val o = arr.getJSONObject(i)
+                if (o.optString("version_type") == "release") out += o.getString("version")
+            }
+            out
         }
-        return out
     }
 
     private fun strings(a: JSONArray?): List<String> {

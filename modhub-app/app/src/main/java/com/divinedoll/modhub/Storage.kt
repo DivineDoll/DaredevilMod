@@ -26,6 +26,7 @@ class PackStore(private val file: File) {
         }.getOrDefault(emptyList())
     }
 
+    @Synchronized
     fun save(packs: List<Pack>) {
         val arr = JSONArray()
         packs.forEach { arr.put(it.toJson()) }

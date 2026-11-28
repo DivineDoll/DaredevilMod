@@ -16,7 +16,7 @@ object Http {
         .addInterceptor { chain ->
             chain.proceed(
                 chain.request().newBuilder()
-                    .header("User-Agent", "DivineDoll/NexMods/0.1.0")
+                    .header("User-Agent", "DivineDoll/NexMods/0.2.0")
                     .build()
             )
         }
@@ -39,7 +39,7 @@ object Http {
         client.newCall(req).execute().use { resp ->
             if (!resp.isSuccessful) throw IOException("Error HTTP ${resp.code} al descargar de ${req.url.host}")
             val body = resp.body ?: throw IOException("Descarga vacía")
-            body.byteStream().use { it.copyTo(out) }
+            body.byteStream().use { it.copyTo(out, 64 * 1024) }
         }
     }
 }

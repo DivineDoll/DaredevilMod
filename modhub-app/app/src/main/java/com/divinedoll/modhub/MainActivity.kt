@@ -6,7 +6,6 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -28,7 +27,6 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -55,20 +53,23 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun NexModsTheme(content: @Composable () -> Unit) {
-    val scheme = if (isSystemInDarkTheme()) {
-        darkColorScheme(
-            primary = Color(0xFF7CF29C),
-            onPrimary = Color(0xFF00391B),
-            background = Color(0xFF10151C),
-            surface = Color(0xFF10151C),
-            surfaceVariant = Color(0xFF1C242E)
-        )
-    } else {
-        lightColorScheme(
-            primary = Color(0xFF1B7A45),
-            onPrimary = Color.White
-        )
-    }
+    // Siempre oscuro, en negro puro para que combine con el ícono.
+    val scheme = darkColorScheme(
+        primary = Color(0xFFF2F2F2),
+        onPrimary = Color(0xFF000000),
+        secondary = Color(0xFFBDBDBD),
+        secondaryContainer = Color(0xFF2A2A2A),
+        onSecondaryContainer = Color(0xFFFFFFFF),
+        background = Color(0xFF000000),
+        onBackground = Color(0xFFEDEDED),
+        surface = Color(0xFF000000),
+        onSurface = Color(0xFFEDEDED),
+        surfaceVariant = Color(0xFF141414),
+        onSurfaceVariant = Color(0xFFBDBDBD),
+        surfaceTint = Color(0xFF000000),
+        outline = Color(0xFF5A5A5A),
+        outlineVariant = Color(0xFF2A2A2A)
+    )
     MaterialTheme(colorScheme = scheme, content = content)
 }
 

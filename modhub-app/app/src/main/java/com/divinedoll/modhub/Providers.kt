@@ -1,5 +1,7 @@
 package com.divinedoll.modhub
 
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -13,9 +15,11 @@ object Providers {
         loader: Loader?,
         byDownloads: Boolean,
         offset: Int
-    ): List<Project> = when (source) {
-        Source.MODRINTH -> Modrinth.search(query, type, mc, loader, byDownloads, offset)
-        Source.CURSEFORGE -> CurseForge.search(query, type, mc, loader, byDownloads, offset)
+    ): List<Project> = withContext(Dispatchers.Default) {
+        when (source) {
+            Source.MODRINTH -> Modrinth.search(query, type, mc, loader, byDownloads, offset)
+            Source.CURSEFORGE -> CurseForge.search(query, type, mc, loader, byDownloads, offset)
+        }
     }
 
     suspend fun versions(
@@ -24,14 +28,18 @@ object Providers {
         mc: String?,
         loader: Loader?,
         type: ContentType
-    ): List<FileVersion> = when (source) {
-        Source.MODRINTH -> Modrinth.versions(projectId, mc, loader, type)
-        Source.CURSEFORGE -> CurseForge.versions(projectId, mc, loader, type)
+    ): List<FileVersion> = withContext(Dispatchers.Default) {
+        when (source) {
+            Source.MODRINTH -> Modrinth.versions(projectId, mc, loader, type)
+            Source.CURSEFORGE -> CurseForge.versions(projectId, mc, loader, type)
+        }
     }
 
-    suspend fun project(source: Source, id: String): Project = when (source) {
-        Source.MODRINTH -> Modrinth.project(id)
-        Source.CURSEFORGE -> CurseForge.project(id)
+    suspend fun project(source: Source, id: String): Project = withContext(Dispatchers.Default) {
+        when (source) {
+            Source.MODRINTH -> Modrinth.project(id)
+            Source.CURSEFORGE -> CurseForge.project(id)
+        }
     }
 }
 

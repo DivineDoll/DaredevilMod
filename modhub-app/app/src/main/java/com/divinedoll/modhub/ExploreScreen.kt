@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -21,10 +22,9 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -32,6 +32,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -173,7 +174,7 @@ fun ProjectCard(p: Project, onClick: () -> Unit) {
     }
 }
 
-/** Botón que abre un menú con opciones. */
+/** Botón que abre una lista (perezosa, para que no se trabe con muchas opciones). */
 @Composable
 fun <T> Picker(
     label: String,
@@ -183,18 +184,27 @@ fun <T> Picker(
     onPick: (T) -> Unit
 ) {
     var open by remember { mutableStateOf(false) }
-    Box {
-        OutlinedButton(onClick = { open = true }) { Text("$label: $value") }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            options.forEach { o ->
-                DropdownMenuItem(
-                    text = { Text(optionLabel(o)) },
-                    onClick = {
-                        open = false
-                        onPick(o)
+    OutlinedButton(onClick = { open = true }) { Text("$label: $value") }
+    if (open) {
+        AlertDialog(
+            onDismissRequest = { open = false },
+            title = { Text(label) },
+            text = {
+                LazyColumn(Modifier.heightIn(max = 360.dp)) {
+                    items(options) { o ->
+                        TextButton(
+                            onClick = {
+                                open = false
+                                onPick(o)
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(optionLabel(o), modifier = Modifier.fillMaxWidth())
+                        }
                     }
-                )
-            }
-        }
+                }
+            },
+            confirmButton = { TextButton(onClick = { open = false }) { Text("Cerrar") } }
+        )
     }
 }

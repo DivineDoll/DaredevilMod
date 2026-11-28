@@ -8,6 +8,8 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.launch
@@ -56,6 +58,7 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
     )
 
     private var searchJob: Job? = null
+    private var saveJob: Job? = null
 
     init {
         CurseForge.apiKey = cfKey
@@ -156,7 +159,12 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
 
     private fun persist(newPacks: List<Pack>) {
         packs = newPacks
-        store.save(newPacks)
+        // Se guarda en segundo plano y esperando un momento, para no trabar al escribir.
+        saveJob?.cancel()
+        saveJob = viewModelScope.launch(Dispatchers.IO) {
+            delay(300)
+            store.save(newPacks)
+        }
     }
 
     private fun updatePack(id: String, change: (Pack) -> Pack) {
