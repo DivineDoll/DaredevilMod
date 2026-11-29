@@ -2,6 +2,7 @@ package com.divinedoll.modhub
 
 import android.app.Application
 import android.content.Context
+import android.net.Uri
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -9,10 +10,14 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.UUID
 
@@ -32,18 +37,35 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
     var cfKey by mutableStateOf(prefs.getString("cf_key", "") ?: "")
         private set
 
-    fun saveCfKey(key: String) {
-        cfKey = key.trim()
+    var cfTestResult by mutableStateOf<String?>(null)
+        private set
+
+    /** Guarda la key quitando espacios, saltos de línea y comillas que se cuelan al pegar. */
+    fun saveCfKey(key: String, silent: Boolean = false) {
+        cfKey = key.filter { !it.isWhitespace() && it != '"' && it != '\'' }
         CurseForge.apiKey = cfKey
         prefs.edit().putString("cf_key", cfKey).apply()
-        toast("API key guardada")
+        if (!silent) toast("API key guardada")
+    }
+
+    fun testCfKey(key: String) {
+        saveCfKey(key, silent = true)
+        viewModelScope.launch {
+            cfTestResult = "Probando…"
+            cfTestResult = CurseForge.test()
+        }
     }
 
     // ---------- Explorar ----------
 
     var query by mutableStateOf("")
     var source by mutableStateOf(Source.MODRINTH)
+
+    /** Si es true se busca en Modrinth y CurseForge a la vez. */
+    var both by mutableStateOf(false)
     var type by mutableStateOf(ContentType.MOD)
+
+    /** Versión de Minecraft; vacío = cualquiera. */
     var mc by mutableStateOf(prefs.getString("mc", "1.20.1") ?: "1.20.1")
     var loader by mutableStateOf<Loader?>(Loader.FABRIC)
     var sortDownloads by mutableStateOf(true)
@@ -59,6 +81,7 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
 
     private var searchJob: Job? = null
     private var saveJob: Job? = null
+    private val offsets = HashMap<Source, Int>()
 
     init {
         CurseForge.apiKey = cfKey
@@ -73,18 +96,66 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
         search()
     }
 
+    fun clearFilters() {
+        mc = ""
+        loader = null
+        prefs.edit().putString("mc", "").apply()
+        search()
+    }
+
     fun search(reset: Boolean = true) {
         searchJob?.cancel()
         searched = true
         searchJob = viewModelScope.launch {
             loading = true
             try {
-                val offset = if (reset) 0 else results.size
-                val r = Providers.search(
-                    source, query.trim(), type, mc.ifBlank { null }, loader, sortDownloads, offset
-                )
-                results = if (reset) r else results + r
-                canLoadMore = r.size >= 20
+                if (reset) offsets.clear()
+                val sources = if (both) listOf(Source.MODRINTH, Source.CURSEFORGE) else listOf(source)
+                val text = query.trim()
+                // Con texto se ordena por relevancia, para que salga primero lo que escribiste.
+                val byDownloads = sortDownloads && text.isEmpty()
+                val mcFilter = mc.ifBlank { null }
+
+                val outcomes = coroutineScope {
+                    sources.map { s ->
+                        async {
+                            s to runCatching {
+                                Providers.search(s, text, type, mcFilter, loader, byDownloads, offsets[s] ?: 0)
+                            }
+                        }
+                    }.awaitAll()
+                }
+
+                val errors = ArrayList<String>()
+                val batches = ArrayList<List<Project>>()
+                var more = false
+                for ((s, res) in outcomes) {
+                    val list = res.getOrNull()
+                    if (list == null) {
+                        val msg = res.exceptionOrNull()?.message ?: "Error de red"
+                        errors += if (both) "${s.label}: $msg" else msg
+                        continue
+                    }
+                    offsets[s] = (offsets[s] ?: 0) + list.size
+                    if (list.size >= 20) more = true
+                    batches += list
+                }
+
+                // Intercala los resultados de cada sitio; en "Ambos" quita los repetidos por nombre.
+                val seen = HashSet<String>()
+                if (!reset) results.forEach { seen += it.title.lowercase() }
+                val merged = ArrayList<Project>()
+                val longest = batches.maxOfOrNull { it.size } ?: 0
+                for (i in 0 until longest) {
+                    for (b in batches) {
+                        val p = b.getOrNull(i) ?: continue
+                        if (!both || seen.add(p.title.lowercase())) merged += p
+                    }
+                }
+
+                results = if (reset) merged else results + merged
+                canLoadMore = more
+                if (errors.isNotEmpty()) toast(errors.first())
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -106,14 +177,25 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
     var versionsLoading by mutableStateOf(false)
         private set
 
+    /** true cuando se están mostrando todas las versiones, sin filtro de Minecraft ni loader. */
+    var versionsAll by mutableStateOf(false)
+        private set
+
     fun openDetail(p: Project) {
         detail = p
+        loadVersions(false)
+    }
+
+    fun loadVersions(all: Boolean) {
+        val p = detail ?: return
+        versionsAll = all
         versions = emptyList()
-        val loaderFilter = loader
+        val mcFilter = if (all) null else mc.ifBlank { null }
+        val loaderFilter = if (all) null else loader
         viewModelScope.launch {
             versionsLoading = true
             try {
-                versions = Providers.versions(p.source, p.id, mc.ifBlank { null }, loaderFilter, p.type)
+                versions = Providers.versions(p.source, p.id, mcFilter, loaderFilter, p.type)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -136,6 +218,10 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
 
     fun downloadVersion(p: Project, v: FileVersion) {
         if (busy != null) return
+        if (v.webOnly || v.downloadUrl.isBlank()) {
+            toast("Ese archivo solo se puede bajar desde la web de CurseForge")
+            return
+        }
         viewModelScope.launch {
             busy = "Descargando ${v.fileName}…"
             try {
@@ -157,6 +243,12 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
         private set
     var openPackId by mutableStateOf<String?>(null)
 
+    /** Modpack al que se están añadiendo mods desde Explorar (null = ninguno). */
+    var targetPackId by mutableStateOf<String?>(null)
+        private set
+
+    private val skippedDeps = ArrayList<String>()
+
     private fun persist(newPacks: List<Pack>) {
         packs = newPacks
         // Se guarda en segundo plano y esperando un momento, para no trabar al escribir.
@@ -169,6 +261,20 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
 
     private fun updatePack(id: String, change: (Pack) -> Pack) {
         persist(packs.map { if (it.id == id) change(it) else it })
+    }
+
+    /** Abre Explorar con los filtros de este modpack para ir añadiéndole mods. */
+    fun startAdding(pack: Pack) {
+        targetPackId = pack.id
+        mc = pack.mcVersion
+        loader = pack.loaderEnum
+        type = ContentType.MOD
+        closeDetail()
+        search()
+    }
+
+    fun stopAdding() {
+        targetPackId = null
     }
 
     fun createPack(name: String, mcVersion: String, loader: Loader) {
@@ -187,9 +293,31 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
         }
     }
 
+    fun importMrpack(uri: Uri) {
+        if (busy != null) return
+        viewModelScope.launch {
+            busy = "Importando modpack…"
+            try {
+                val raw = withContext(Dispatchers.IO) { Importer.read(app, uri) }
+                val pack = raw.copy(entries = Importer.enrich(raw.entries))
+                persist(packs + pack)
+                openPackId = pack.id
+                toast("Importado «${pack.name}» con ${pack.entries.size} archivos")
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                toast("No se pudo importar: ${e.message}")
+            } finally {
+                busy = null
+            }
+        }
+    }
+
     fun deletePack(id: String) {
+        packs.firstOrNull { it.id == id }?.baseFile?.let { File(importsDir(app), it).delete() }
         persist(packs.filterNot { it.id == id })
         if (openPackId == id) openPackId = null
+        if (targetPackId == id) targetPackId = null
     }
 
     fun setLoaderVersion(id: String, value: String) {
@@ -209,6 +337,10 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
             toast("Un modpack no se puede añadir dentro de otro")
             return
         }
+        if (version.webOnly || version.downloadUrl.isBlank()) {
+            toast("Ese archivo solo se puede bajar desde la web de CurseForge")
+            return
+        }
         if (project.type == ContentType.MOD && pack.mcVersion !in version.gameVersions) {
             toast("Esa versión no es para Minecraft ${pack.mcVersion}")
             return
@@ -216,6 +348,7 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             busy = "Añadiendo ${project.title}…"
             try {
+                skippedDeps.clear()
                 val added = ArrayList<PackEntry>()
                 collect(pack, project, version, 0, HashSet(), added)
 
@@ -227,10 +360,12 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
                     p.copy(entries = kept + added)
                 }
                 val deps = added.size - 1
-                toast(
-                    if (deps > 0) "Añadido ${project.title} y $deps dependencia(s)"
-                    else "Añadido ${project.title} a ${pack.name}"
-                )
+                var msg = if (deps > 0) "Añadido ${project.title} y $deps dependencia(s)"
+                else "Añadido ${project.title} a ${pack.name}"
+                if (skippedDeps.isNotEmpty()) {
+                    msg += ". Sin descarga directa: ${skippedDeps.joinToString()}"
+                }
+                toast(msg)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -273,6 +408,10 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
                 Providers.versions(project.source, depId, pack.mcVersion, pack.loaderEnum, ContentType.MOD)
                     .firstOrNull()
             }.getOrNull() ?: continue
+            if (depVersion.webOnly || depVersion.downloadUrl.isBlank()) {
+                skippedDeps += info.title
+                continue
+            }
             collect(pack, info, depVersion, depth + 1, seen, out)
         }
     }
@@ -302,7 +441,7 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
                 val ok = pack.entries.size - failed
                 toast(
                     if (failed == 0) "Listo: $ok archivos en Descargas/NexMods/${safeName(pack.name)}"
-                    else "Descargados $ok, fallaron $failed (algunos mods no permiten descarga externa)"
+                    else "Descargados $ok, fallaron $failed"
                 )
             } finally {
                 busy = null
@@ -323,7 +462,9 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             busy = "Creando ${safeName(pack.name)}.mrpack…"
             try {
-                Downloads.save(app, "Exports", "${safeName(pack.name)}.mrpack") { Exporter.writeMrpack(pack, it) }
+                Downloads.save(app, "Exports", "${safeName(pack.name)}.mrpack") {
+                    Exporter.writeMrpack(app, pack, it)
+                }
                 toast("Exportado en Descargas/NexMods/Exports")
             } catch (e: CancellationException) {
                 throw e

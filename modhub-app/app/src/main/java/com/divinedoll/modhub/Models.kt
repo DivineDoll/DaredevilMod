@@ -59,7 +59,9 @@ data class FileVersion(
     val sha1: String?,
     val sha512: String?,
     val size: Long,
-    val requiredDeps: List<String>
+    val requiredDeps: List<String>,
+    /** true si el autor no permite descargarlo fuera de la web oficial (CurseForge). */
+    val webOnly: Boolean = false
 )
 
 @Immutable
@@ -110,7 +112,11 @@ data class Pack(
     val mcVersion: String,
     val loader: String,
     val loaderVersion: String = "",
-    val entries: List<PackEntry> = emptyList()
+    val entries: List<PackEntry> = emptyList(),
+    /** Archivo .mrpack original (si se importó), para conservar sus configuraciones. */
+    val baseFile: String? = null,
+    /** Archivos del .mrpack original que no son mods, texturas ni shaders (JSON). */
+    val extraFiles: String = "[]"
 ) {
     val loaderEnum: Loader get() = Loader.valueOf(loader)
 
@@ -124,6 +130,8 @@ data class Pack(
             .put("loader", loader)
             .put("loaderVersion", loaderVersion)
             .put("entries", arr)
+            .put("baseFile", baseFile ?: JSONObject.NULL)
+            .put("extraFiles", extraFiles)
     }
 
     companion object {
@@ -139,7 +147,9 @@ data class Pack(
                 mcVersion = o.getString("mcVersion"),
                 loader = o.getString("loader"),
                 loaderVersion = o.optString("loaderVersion", ""),
-                entries = list
+                entries = list,
+                baseFile = o.str("baseFile"),
+                extraFiles = o.optString("extraFiles", "[]")
             )
         }
     }

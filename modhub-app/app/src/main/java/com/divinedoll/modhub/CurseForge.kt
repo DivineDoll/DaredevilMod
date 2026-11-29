@@ -16,8 +16,29 @@ object CurseForge {
 
     private fun headers() = mapOf("x-api-key" to apiKey, "Accept" to "application/json")
 
-    private fun requireKey() {
+    /** GET con la key; si CurseForge la rechaza, explica qué hacer. */
+    private suspend fun get(url: String): String {
         if (apiKey.isBlank()) throw IOException("Falta la API key de CurseForge. Ponla en Ajustes.")
+        return try {
+            Http.getString(url, headers())
+        } catch (e: IOException) {
+            val m = e.message.orEmpty()
+            if (m.startsWith("HTTP 401") || m.startsWith("HTTP 403")) {
+                throw IOException("CurseForge rechazó la API key ($m). Revísala en Ajustes y pulsa «Probar key».")
+            }
+            throw e
+        }
+    }
+
+    /** Comprueba la key con una petición mínima y devuelve un texto para mostrar. */
+    suspend fun test(): String {
+        if (apiKey.isBlank()) return "Escribe tu API key primero."
+        return try {
+            get("$BASE/games/$MINECRAFT")
+            "✔ La key funciona."
+        } catch (e: Exception) {
+            "✖ ${e.message}"
+        }
     }
 
     suspend fun search(
@@ -28,7 +49,6 @@ object CurseForge {
         byDownloads: Boolean,
         offset: Int
     ): List<Project> {
-        requireKey()
         val sb = StringBuilder(
             "$BASE/mods/search?gameId=$MINECRAFT&classId=${type.cfClass}" +
                 "&pageSize=20&index=$offset&sortOrder=desc&sortField=${if (byDownloads) 6 else 2}"
@@ -37,7 +57,7 @@ object CurseForge {
         if (!mc.isNullOrBlank()) sb.append("&gameVersion=").append(enc(mc))
         if (loader != null && type.usesLoader) sb.append("&modLoaderType=").append(loader.cf)
 
-        val data = JSONObject(Http.getString(sb.toString(), headers())).getJSONArray("data")
+        val data = JSONObject(get(sb.toString())).getJSONArray("data")
         val out = ArrayList<Project>()
         for (i in 0 until data.length()) out += toProject(data.getJSONObject(i), type)
         return out
@@ -49,23 +69,22 @@ object CurseForge {
         loader: Loader?,
         type: ContentType
     ): List<FileVersion> {
-        requireKey()
         val sb = StringBuilder("$BASE/mods/$projectId/files?pageSize=50")
         if (!mc.isNullOrBlank()) {
             sb.append("&gameVersion=").append(enc(mc))
             if (loader != null && type.usesLoader) sb.append("&modLoaderType=").append(loader.cf)
         }
 
-        val data = JSONObject(Http.getString(sb.toString(), headers())).getJSONArray("data")
+        val data = JSONObject(get(sb.toString())).getJSONArray("data")
         val out = ArrayList<FileVersion>()
         for (i in 0 until data.length()) {
             val f = data.getJSONObject(i)
             val id = f.getLong("id")
             val fileName = f.getString("fileName")
 
-            // Algunos mods no dan enlace directo: se usa el CDN público de CurseForge.
+            // Si el autor no permite descargas fuera de CurseForge, la API no da enlace:
+            // en ese caso el archivo solo se puede bajar desde su página.
             val url = f.str("downloadUrl")
-                ?: "https://edge.forgecdn.net/files/${id / 1000}/${id % 1000}/${enc(fileName).replace("+", "%20")}"
 
             val mcs = ArrayList<String>()
             val loaders = ArrayList<String>()
@@ -104,19 +123,19 @@ object CurseForge {
                 gameVersions = mcs,
                 loaders = loaders,
                 fileName = fileName,
-                downloadUrl = url,
+                downloadUrl = url ?: "",
                 sha1 = sha1,
                 sha512 = null,
                 size = f.optLong("fileLength"),
-                requiredDeps = required
+                requiredDeps = required,
+                webOnly = url == null
             )
         }
         return out
     }
 
     suspend fun project(id: String): Project {
-        requireKey()
-        val o = JSONObject(Http.getString("$BASE/mods/$id", headers())).getJSONObject("data")
+        val o = JSONObject(get("$BASE/mods/$id")).getJSONObject("data")
         return toProject(o, ContentType.MOD)
     }
 

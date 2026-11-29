@@ -2,8 +2,12 @@
 
 package com.divinedoll.modhub
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -18,6 +22,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -43,37 +48,45 @@ import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 
 @Composable
-fun PacksScreen(vm: AppViewModel) {
+fun PacksScreen(vm: AppViewModel, onAddMods: (Pack) -> Unit) {
     val open = vm.packs.firstOrNull { it.id == vm.openPackId }
-    if (open == null) PackList(vm) else PackDetail(vm, open)
+    if (open == null) PackList(vm) else PackDetail(vm, open, onAddMods)
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PackList(vm: AppViewModel) {
     var showCreate by remember { mutableStateOf(false) }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) vm.importMrpack(uri)
+    }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
+        item { Text("Mis modpacks", style = MaterialTheme.typography.titleLarge) }
+
         item {
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text("Mis modpacks", style = MaterialTheme.typography.titleLarge)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = { showCreate = true }) {
                     Icon(Icons.Default.Add, null)
                     Text(" Nuevo")
+                }
+                OutlinedButton(onClick = { picker.launch(arrayOf("*/*")) }) {
+                    Icon(Icons.Default.FolderOpen, null)
+                    Text(" Importar .mrpack")
                 }
             }
         }
 
         if (vm.packs.isEmpty()) {
             item {
-                Text("Aún no tienes modpacks. Crea uno y añade mods desde Explorar con el botón +.")
+                Text(
+                    "Aún no tienes modpacks. Crea uno, o importa un .mrpack que ya tengas " +
+                        "para seguir añadiéndole mods."
+                )
             }
         }
 
@@ -104,7 +117,7 @@ private fun PackList(vm: AppViewModel) {
 @Composable
 private fun CreatePackDialog(vm: AppViewModel, onClose: () -> Unit) {
     var name by remember { mutableStateOf("") }
-    var mcVersion by remember { mutableStateOf(vm.mc) }
+    var mcVersion by remember { mutableStateOf(vm.mc.ifBlank { vm.gameVersions.firstOrNull() ?: "1.20.1" }) }
     var loader by remember { mutableStateOf(vm.loader ?: Loader.FABRIC) }
 
     AlertDialog(
@@ -132,8 +145,9 @@ private fun CreatePackDialog(vm: AppViewModel, onClose: () -> Unit) {
     )
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun PackDetail(vm: AppViewModel, pack: Pack) {
+private fun PackDetail(vm: AppViewModel, pack: Pack, onAddMods: (Pack) -> Unit) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(12.dp),
@@ -156,6 +170,13 @@ private fun PackDetail(vm: AppViewModel, pack: Pack) {
         }
 
         item {
+            Button(onClick = { onAddMods(pack) }, modifier = Modifier.fillMaxWidth()) {
+                Icon(Icons.Default.Add, null)
+                Text(" Añadir mods")
+            }
+        }
+
+        item {
             OutlinedTextField(
                 value = pack.loaderVersion,
                 onValueChange = { vm.setLoaderVersion(pack.id, it) },
@@ -166,8 +187,8 @@ private fun PackDetail(vm: AppViewModel, pack: Pack) {
         }
 
         item {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = { vm.downloadPack(pack) }) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = { vm.downloadPack(pack) }) {
                     Icon(Icons.Default.Download, null)
                     Text(" Descargar todo")
                 }
@@ -178,8 +199,17 @@ private fun PackDetail(vm: AppViewModel, pack: Pack) {
             }
         }
 
+        if (pack.baseFile != null) {
+            item {
+                Text(
+                    "Importado: al exportar se conservan las configuraciones del modpack original.",
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+        }
+
         if (pack.entries.isEmpty()) {
-            item { Text("Vacío. Ve a Explorar, abre un mod y pulsa + para añadirlo aquí.") }
+            item { Text("Vacío. Pulsa «Añadir mods» para empezar.") }
         }
 
         ContentType.values().filter { it != ContentType.MODPACK }.forEach { t ->

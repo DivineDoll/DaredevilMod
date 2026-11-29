@@ -114,8 +114,14 @@ fun NexModsApp(vm: AppViewModel = viewModel()) {
         Box(Modifier.padding(pad).statusBarsPadding()) {
             when {
                 tab == 0 && vm.detail != null -> DetailScreen(vm)
-                tab == 0 -> ExploreScreen(vm)
-                tab == 1 -> PacksScreen(vm)
+                tab == 0 -> ExploreScreen(vm, onFinishedAdding = {
+                    vm.stopAdding()
+                    tab = 1
+                })
+                tab == 1 -> PacksScreen(vm, onAddMods = {
+                    vm.startAdding(it)
+                    tab = 0
+                })
                 else -> SettingsScreen(vm)
             }
 

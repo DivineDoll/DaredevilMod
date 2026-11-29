@@ -2,7 +2,6 @@
 
 package com.divinedoll.modhub
 
-import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,6 +22,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -40,6 +40,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -49,8 +50,9 @@ import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 
 @Composable
-fun ExploreScreen(vm: AppViewModel) {
+fun ExploreScreen(vm: AppViewModel, onFinishedAdding: () -> Unit) {
     val keyboard = LocalSoftwareKeyboardController.current
+    val target = vm.packs.firstOrNull { it.id == vm.targetPackId }
 
     LaunchedEffect(Unit) {
         if (!vm.searched) vm.search()
@@ -61,6 +63,33 @@ fun ExploreScreen(vm: AppViewModel) {
         contentPadding = PaddingValues(12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
+        if (target != null) {
+            item {
+                Card(Modifier.fillMaxWidth()) {
+                    Row(
+                        Modifier.padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                "Añadiendo a «${target.name}»",
+                                style = MaterialTheme.typography.titleSmall,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                "Minecraft ${target.mcVersion} · ${target.loaderEnum.label}. " +
+                                    "Abre un mod y pulsa + para meterlo.",
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
+                        Button(onClick = onFinishedAdding) { Text("Listo") }
+                    }
+                }
+            }
+        }
+
         item {
             OutlinedTextField(
                 value = vm.query,
@@ -79,13 +108,21 @@ fun ExploreScreen(vm: AppViewModel) {
 
         item {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Source.values().forEach { s ->
-                    FilterChip(
-                        selected = vm.source == s,
-                        onClick = { vm.source = s; vm.search() },
-                        label = { Text(s.label) }
-                    )
-                }
+                FilterChip(
+                    selected = !vm.both && vm.source == Source.MODRINTH,
+                    onClick = { vm.both = false; vm.source = Source.MODRINTH; vm.search() },
+                    label = { Text("Modrinth") }
+                )
+                FilterChip(
+                    selected = !vm.both && vm.source == Source.CURSEFORGE,
+                    onClick = { vm.both = false; vm.source = Source.CURSEFORGE; vm.search() },
+                    label = { Text("CurseForge") }
+                )
+                FilterChip(
+                    selected = vm.both,
+                    onClick = { vm.both = true; vm.search() },
+                    label = { Text("Ambos") }
+                )
             }
         }
 
@@ -105,9 +142,9 @@ fun ExploreScreen(vm: AppViewModel) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Picker(
                     label = "Minecraft",
-                    value = vm.mc,
-                    options = vm.gameVersions,
-                    optionLabel = { it },
+                    value = vm.mc.ifBlank { "Cualquiera" },
+                    options = listOf("") + vm.gameVersions,
+                    optionLabel = { it.ifBlank { "Cualquiera" } },
                     onPick = { vm.setVersion(it) }
                 )
                 if (vm.type.usesLoader) {
@@ -119,11 +156,13 @@ fun ExploreScreen(vm: AppViewModel) {
                         onPick = { vm.loader = it; vm.search() }
                     )
                 }
-                FilterChip(
-                    selected = vm.sortDownloads,
-                    onClick = { vm.sortDownloads = !vm.sortDownloads; vm.search() },
-                    label = { Text("Más descargados") }
-                )
+                if (vm.query.isBlank()) {
+                    FilterChip(
+                        selected = vm.sortDownloads,
+                        onClick = { vm.sortDownloads = !vm.sortDownloads; vm.search() },
+                        label = { Text("Más descargados") }
+                    )
+                }
             }
         }
 
@@ -132,11 +171,23 @@ fun ExploreScreen(vm: AppViewModel) {
         }
 
         item {
-            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                when {
-                    vm.loading -> CircularProgressIndicator()
-                    vm.canLoadMore -> OutlinedButton(onClick = { vm.search(false) }) { Text("Cargar más") }
-                    vm.searched && vm.results.isEmpty() -> Text("Sin resultados con esos filtros")
+            Column(
+                Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                if (vm.loading) {
+                    CircularProgressIndicator()
+                } else if (vm.canLoadMore) {
+                    OutlinedButton(onClick = { vm.search(false) }) { Text("Cargar más") }
+                }
+                if (!vm.loading && vm.searched && vm.results.isEmpty()) {
+                    Text("Sin resultados con esos filtros")
+                    if (vm.mc.isNotBlank() || (vm.loader != null && vm.type.usesLoader)) {
+                        OutlinedButton(onClick = { vm.clearFilters() }) {
+                            Text("Buscar con cualquier versión y loader")
+                        }
+                    }
                 }
             }
         }
@@ -160,8 +211,10 @@ fun ProjectCard(p: Project, onClick: () -> Unit) {
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    "${p.author.ifBlank { p.source.label }} · ${formatCount(p.downloads)} descargas",
-                    style = MaterialTheme.typography.labelSmall
+                    "${p.author.ifBlank { p.source.label }} · ${p.source.label} · ${formatCount(p.downloads)} descargas",
+                    style = MaterialTheme.typography.labelSmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
                 Text(
                     p.description,

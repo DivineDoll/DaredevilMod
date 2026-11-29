@@ -21,7 +21,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 
 @Composable
@@ -37,9 +36,9 @@ fun SettingsScreen(vm: AppViewModel) {
 
         Text("CurseForge", style = MaterialTheme.typography.titleMedium)
         Text(
-            "Modrinth funciona sin configurar nada. Para buscar en CurseForge necesitas una API key " +
-                "gratuita: entra a console.curseforge.com, crea una cuenta y copia tu key aquí. " +
-                "Se guarda solo en tu teléfono.",
+            "Modrinth funciona sin configurar nada. Para CurseForge necesitas una API key gratuita: " +
+                "entra a console.curseforge.com, crea una cuenta, abre «API keys» y copia la key " +
+                "completa (empieza con \$2a\$10\$). Se guarda solo en tu teléfono.",
             style = MaterialTheme.typography.bodyMedium
         )
         OutlinedTextField(
@@ -47,10 +46,11 @@ fun SettingsScreen(vm: AppViewModel) {
             onValueChange = { key = it },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
-            label = { Text("API key de CurseForge") },
-            visualTransformation = PasswordVisualTransformation()
+            label = { Text("API key de CurseForge") }
         )
-        Button(onClick = { vm.saveCfKey(key) }) { Text("Guardar key") }
+        Button(onClick = { vm.saveCfKey(key); key = vm.cfKey }) { Text("Guardar key") }
+        OutlinedButton(onClick = { vm.testCfKey(key); key = vm.cfKey }) { Text("Probar key") }
+        vm.cfTestResult?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
         OutlinedButton(onClick = { uriHandler.openUri("https://console.curseforge.com") }) {
             Text("Conseguir una key")
         }
@@ -63,11 +63,11 @@ fun SettingsScreen(vm: AppViewModel) {
             style = MaterialTheme.typography.bodyMedium
         )
         Text(
-            "Algunos autores de CurseForge no permiten descargas fuera de su web: " +
-                "esos mods pueden fallar y habrá que bajarlos desde la página oficial.",
+            "Algunos autores de CurseForge no permiten descargas fuera de su web. " +
+                "Esos archivos salen marcados y se abren en la página oficial para bajarlos desde ahí.",
             style = MaterialTheme.typography.bodySmall
         )
 
-        Text("NexMods 0.2.0", style = MaterialTheme.typography.labelSmall)
+        Text("NexMods 0.3.0", style = MaterialTheme.typography.labelSmall)
     }
 }

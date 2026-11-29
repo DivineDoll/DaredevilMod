@@ -46,6 +46,7 @@ fun DetailScreen(vm: AppViewModel) {
     val p = vm.detail ?: return
     val uriHandler = LocalUriHandler.current
     var addingVersion by remember { mutableStateOf<FileVersion?>(null) }
+    val target = vm.packs.firstOrNull { it.id == vm.targetPackId }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -90,18 +91,35 @@ fun DetailScreen(vm: AppViewModel) {
             }
         }
 
+        if (target != null) {
+            item {
+                Text(
+                    "Pulsa + en un archivo para meterlo en «${target.name}».",
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+        }
+
         item {
-            val loaderText = if (p.type.usesLoader) " · ${vm.loader?.label ?: "cualquier loader"}" else ""
-            Text(
-                "Archivos para Minecraft ${vm.mc}$loaderText",
-                style = MaterialTheme.typography.titleSmall
-            )
+            val title = if (vm.versionsAll) {
+                "Todas las versiones"
+            } else {
+                val loaderText = if (p.type.usesLoader) " · ${vm.loader?.label ?: "cualquier loader"}" else ""
+                "Archivos para Minecraft ${vm.mc.ifBlank { "cualquiera" }}$loaderText"
+            }
+            Text(title, style = MaterialTheme.typography.titleSmall)
+        }
+
+        if (!vm.versionsAll && !vm.versionsLoading) {
+            item {
+                OutlinedButton(onClick = { vm.loadVersions(true) }) { Text("Ver todas las versiones") }
+            }
         }
 
         if (vm.versionsLoading) {
             item { CircularProgressIndicator() }
         } else if (vm.versions.isEmpty()) {
-            item { Text("No hay archivos para esos filtros. Cambia la versión de Minecraft o el loader en Explorar.") }
+            item { Text("No hay archivos para esos filtros.") }
         }
 
         items(vm.versions, key = { it.versionId }) { v ->
@@ -125,18 +143,27 @@ fun DetailScreen(vm: AppViewModel) {
                         )
                         val meta = (v.loaders.take(3) + v.gameVersions.take(3)).joinToString(" · ")
                         Text(
-                            "$meta · ${formatSize(v.size)}",
+                            if (v.webOnly) "Solo se baja desde la web de CurseForge"
+                            else "$meta · ${formatSize(v.size)}",
                             style = MaterialTheme.typography.labelSmall,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
-                    IconButton(onClick = { vm.downloadVersion(p, v) }) {
-                        Icon(Icons.Default.Download, "Descargar")
-                    }
-                    if (p.type != ContentType.MODPACK) {
-                        IconButton(onClick = { addingVersion = v }) {
-                            Icon(Icons.Default.Add, "Añadir a un modpack")
+                    if (v.webOnly) {
+                        IconButton(onClick = { uriHandler.openUri(p.url) }) {
+                            Icon(Icons.Default.OpenInBrowser, "Abrir en CurseForge")
+                        }
+                    } else {
+                        IconButton(onClick = { vm.downloadVersion(p, v) }) {
+                            Icon(Icons.Default.Download, "Descargar")
+                        }
+                        if (p.type != ContentType.MODPACK) {
+                            IconButton(onClick = {
+                                if (target != null) vm.addToPack(target.id, p, v) else addingVersion = v
+                            }) {
+                                Icon(Icons.Default.Add, "Añadir a un modpack")
+                            }
                         }
                     }
                 }
@@ -151,7 +178,7 @@ fun DetailScreen(vm: AppViewModel) {
             title = { Text("Añadir a un modpack") },
             text = {
                 if (vm.packs.isEmpty()) {
-                    Text("Todavía no tienes modpacks. Crea uno en la pestaña Modpacks.")
+                    Text("Todavía no tienes modpacks. Crea uno o importa uno en la pestaña Modpacks.")
                 } else {
                     Column {
                         vm.packs.forEach { pk ->

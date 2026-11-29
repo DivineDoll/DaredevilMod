@@ -136,6 +136,40 @@ object Modrinth {
         }
     }
 
+    /** Devuelve sha1 -> id del proyecto, para los archivos que Modrinth reconoce. */
+    suspend fun identify(sha1s: List<String>): Map<String, String> {
+        if (sha1s.isEmpty()) return emptyMap()
+        val body = JSONObject().put("hashes", JSONArray(sha1s)).put("algorithm", "sha1").toString()
+        val resp = JSONObject(Http.postJson("$BASE/version_files", body))
+        val out = HashMap<String, String>()
+        for (k in resp.keys()) out[k] = resp.getJSONObject(k).getString("project_id")
+        return out
+    }
+
+    suspend fun projects(ids: List<String>): Map<String, Project> {
+        val out = HashMap<String, Project>()
+        for (chunk in ids.chunked(50)) {
+            val arr = JSONArray(Http.getString("$BASE/projects?ids=${enc(JSONArray(chunk).toString())}"))
+            for (i in 0 until arr.length()) {
+                val o = arr.getJSONObject(i)
+                val slug = o.optString("slug")
+                out[o.getString("id")] = Project(
+                    source = Source.MODRINTH,
+                    id = o.getString("id"),
+                    slug = slug,
+                    title = o.getString("title"),
+                    description = o.optString("description"),
+                    author = "",
+                    iconUrl = o.str("icon_url"),
+                    downloads = o.optLong("downloads"),
+                    type = ContentType.MOD,
+                    url = "https://modrinth.com/mod/$slug"
+                )
+            }
+        }
+        return out
+    }
+
     private fun strings(a: JSONArray?): List<String> {
         val out = ArrayList<String>()
         if (a != null) for (i in 0 until a.length()) out += a.getString(i)
