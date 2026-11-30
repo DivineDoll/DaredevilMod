@@ -173,3 +173,14 @@ fun formatSize(bytes: Long): String = when {
     bytes >= 1_024 -> String.format(java.util.Locale.US, "%.0f KB", bytes / 1_024.0)
     else -> "$bytes B"
 }
+
+/** Nombre bonito de un loader tal como lo dan las APIs ("fabric" → "Fabric"). */
+fun prettyLoader(raw: String): String = when (raw.lowercase()) {
+    "fabric" -> "Fabric"
+    "quilt" -> "Quilt"
+    "forge" -> "Forge"
+    "neoforge" -> "NeoForge"
+    "liteloader" -> "LiteLoader"
+    "rift" -> "Rift"
+    else -> raw.replaceFirstChar { it.uppercase() }
+}

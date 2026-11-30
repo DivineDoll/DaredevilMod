@@ -68,6 +68,6 @@ fun SettingsScreen(vm: AppViewModel) {
             style = MaterialTheme.typography.bodySmall
         )
 
-        Text("NexMods 0.3.0", style = MaterialTheme.typography.labelSmall)
+        Text("NexMods 0.3.1", style = MaterialTheme.typography.labelSmall)
     }
 }

@@ -79,8 +79,8 @@ fun ExploreScreen(vm: AppViewModel, onFinishedAdding: () -> Unit) {
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
-                                "Minecraft ${target.mcVersion} · ${target.loaderEnum.label}. " +
-                                    "Abre un mod y pulsa + para meterlo.",
+                                "Minecraft ${target.mcVersion} · ${target.loaderEnum.label} · " +
+                                    "${target.entries.size} archivos. Abre un mod y pulsa + para meterlo.",
                                 style = MaterialTheme.typography.bodySmall
                             )
                         }

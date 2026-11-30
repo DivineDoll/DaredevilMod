@@ -94,8 +94,10 @@ fun DetailScreen(vm: AppViewModel) {
         if (target != null) {
             item {
                 Text(
-                    "Pulsa + en un archivo para meterlo en «${target.name}».",
-                    style = MaterialTheme.typography.bodySmall
+                    if (vm.isInPack(target.id, p)) "✔ Ya está en «${target.name}» (pulsa + para cambiar de versión)"
+                    else "Pulsa + en un archivo para meterlo en «${target.name}».",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.primary
                 )
             }
         }
@@ -141,10 +143,19 @@ fun DetailScreen(vm: AppViewModel) {
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
-                        val meta = (v.loaders.take(3) + v.gameVersions.take(3)).joinToString(" · ")
+                        val loaderText = v.loaders.map { prettyLoader(it) }.distinct().take(4)
+                            .joinToString(", ").ifBlank { "sin loader indicado" }
                         Text(
-                            if (v.webOnly) "Solo se baja desde la web de CurseForge"
-                            else "$meta · ${formatSize(v.size)}",
+                            "Loader: $loaderText",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        val mcText = v.gameVersions.take(4).joinToString(", ")
+                        Text(
+                            if (v.webOnly) "Minecraft $mcText · solo en la web de CurseForge"
+                            else "Minecraft $mcText · ${formatSize(v.size)}",
                             style = MaterialTheme.typography.labelSmall,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -169,6 +180,34 @@ fun DetailScreen(vm: AppViewModel) {
                 }
             }
         }
+    }
+
+    val pend = vm.pending
+    if (pend != null) {
+        AlertDialog(
+            onDismissRequest = { vm.cancelPending() },
+            title = { Text("${pend.project.title} necesita dependencias") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("Estos mods son obligatorios y no están en el modpack:")
+                    pend.deps.forEach { (dp, dv) -> Text("• ${dp.title} (${dv.fileName})") }
+                    pend.missing.forEach { Text("• $it (sin descarga directa, bájalo desde su web)") }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { vm.confirmPending(true) }) {
+                    Text(if (pend.deps.isNotEmpty()) "Descargar con dependencias" else "Añadir igual")
+                }
+            },
+            dismissButton = {
+                Row {
+                    if (pend.deps.isNotEmpty()) {
+                        TextButton(onClick = { vm.confirmPending(false) }) { Text("Solo el mod") }
+                    }
+                    TextButton(onClick = { vm.cancelPending() }) { Text("Cancelar") }
+                }
+            }
+        )
     }
 
     val adding = addingVersion

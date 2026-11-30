@@ -229,9 +229,11 @@ private fun PackDetail(vm: AppViewModel, pack: Pack, onAddMods: (Pack) -> Unit) 
                                 modifier = Modifier.size(40.dp).clip(RoundedCornerShape(8.dp))
                             )
                             Column(Modifier.weight(1f)) {
+                                val isNew = "${e.source}:${e.projectId}" in vm.recentlyAdded
                                 Text(
-                                    e.title,
+                                    if (isNew) "★ NUEVO · ${e.title}" else e.title,
                                     style = MaterialTheme.typography.titleSmall,
+                                    color = if (isNew) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )

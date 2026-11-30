@@ -247,8 +247,6 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
     var targetPackId by mutableStateOf<String?>(null)
         private set
 
-    private val skippedDeps = ArrayList<String>()
-
     private fun persist(newPacks: List<Pack>) {
         packs = newPacks
         // Se guarda en segundo plano y esperando un momento, para no trabar al escribir.
@@ -330,6 +328,36 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Añadido pendiente de confirmar porque el mod necesita dependencias. */
+    class PendingAdd(
+        val packId: String,
+        val project: Project,
+        val version: FileVersion,
+        val deps: List<Pair<Project, FileVersion>>,
+        val missing: List<String>
+    )
+
+    var pending by mutableStateOf<PendingAdd?>(null)
+        private set
+
+    /** Mods añadidos en esta sesión (para marcarlos como nuevos), con clave "fuente:id". */
+    var recentlyAdded by mutableStateOf<Set<String>>(emptySet())
+        private set
+
+    fun isInPack(packId: String?, project: Project): Boolean =
+        packs.firstOrNull { it.id == packId }?.entries
+            ?.any { it.source == project.source.name && it.projectId == project.id } == true
+
+    fun cancelPending() {
+        pending = null
+    }
+
+    fun confirmPending(withDeps: Boolean) {
+        val p = pending ?: return
+        pending = null
+        commit(p.packId, listOf(p.project to p.version) + if (withDeps) p.deps else emptyList(), p.missing, withDeps)
+    }
+
     fun addToPack(packId: String, project: Project, version: FileVersion) {
         if (busy != null) return
         val pack = packs.firstOrNull { it.id == packId } ?: return
@@ -346,26 +374,16 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
             return
         }
         viewModelScope.launch {
-            busy = "Añadiendo ${project.title}…"
+            busy = "Buscando dependencias de ${project.title}…"
             try {
-                skippedDeps.clear()
-                val added = ArrayList<PackEntry>()
-                collect(pack, project, version, 0, HashSet(), added)
-
-                // Si ya estaba el mismo proyecto, se reemplaza por la versión nueva.
-                updatePack(packId) { p ->
-                    val kept = p.entries.filterNot { old ->
-                        added.any { it.source == old.source && it.projectId == old.projectId }
-                    }
-                    p.copy(entries = kept + added)
+                val deps = ArrayList<Pair<Project, FileVersion>>()
+                val missing = ArrayList<String>()
+                resolveDeps(pack, project, version, 0, hashSetOf("${project.source}:${project.id}"), deps, missing)
+                if (deps.isEmpty() && missing.isEmpty()) {
+                    commit(packId, listOf(project to version), emptyList(), false)
+                } else {
+                    pending = PendingAdd(packId, project, version, deps, missing)
                 }
-                val deps = added.size - 1
-                var msg = if (deps > 0) "Añadido ${project.title} y $deps dependencia(s)"
-                else "Añadido ${project.title} a ${pack.name}"
-                if (skippedDeps.isNotEmpty()) {
-                    msg += ". Sin descarga directa: ${skippedDeps.joinToString()}"
-                }
-                toast(msg)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -376,43 +394,66 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** Añade el archivo y busca sus dependencias obligatorias (hasta 3 niveles). */
-    private suspend fun collect(
+    private fun commit(
+        packId: String,
+        items: List<Pair<Project, FileVersion>>,
+        missing: List<String>,
+        withDeps: Boolean
+    ) {
+        val pack = packs.firstOrNull { it.id == packId } ?: return
+        val added = items.map { (p, v) ->
+            PackEntry(
+                source = p.source.name,
+                projectId = p.id,
+                title = p.title,
+                type = p.type.name,
+                fileName = v.fileName,
+                downloadUrl = v.downloadUrl,
+                sha1 = v.sha1,
+                sha512 = v.sha512,
+                size = v.size,
+                iconUrl = p.iconUrl
+            )
+        }
+        // Si ya estaba el mismo proyecto, se reemplaza por la versión nueva.
+        updatePack(packId) { cur ->
+            val kept = cur.entries.filterNot { old ->
+                added.any { it.source == old.source && it.projectId == old.projectId }
+            }
+            cur.copy(entries = kept + added)
+        }
+        recentlyAdded = recentlyAdded + added.map { "${it.source}:${it.projectId}" }
+        var msg = "Añadido a ${pack.name}: " + added.joinToString { it.title }
+        if (missing.isNotEmpty() && withDeps) msg += ". Sin descarga directa: ${missing.joinToString()}"
+        toast(msg)
+    }
+
+    /** Busca las dependencias obligatorias que aún no están en el modpack (hasta 3 niveles). */
+    private suspend fun resolveDeps(
         pack: Pack,
         project: Project,
         version: FileVersion,
         depth: Int,
         seen: MutableSet<String>,
-        out: MutableList<PackEntry>
+        out: MutableList<Pair<Project, FileVersion>>,
+        missing: MutableList<String>
     ) {
-        if (!seen.add("${project.source}:${project.id}")) return
-        out += PackEntry(
-            source = project.source.name,
-            projectId = project.id,
-            title = project.title,
-            type = project.type.name,
-            fileName = version.fileName,
-            downloadUrl = version.downloadUrl,
-            sha1 = version.sha1,
-            sha512 = version.sha512,
-            size = version.size,
-            iconUrl = project.iconUrl
-        )
         if (depth >= 3) return
-
         for (depId in version.requiredDeps) {
+            val key = "${project.source}:$depId"
             val already = pack.entries.any { it.source == project.source.name && it.projectId == depId }
-            if (already || "${project.source}:$depId" in seen) continue
+            if (already || !seen.add(key)) continue
             val info = runCatching { Providers.project(project.source, depId) }.getOrNull() ?: continue
             val depVersion = runCatching {
                 Providers.versions(project.source, depId, pack.mcVersion, pack.loaderEnum, ContentType.MOD)
                     .firstOrNull()
-            }.getOrNull() ?: continue
-            if (depVersion.webOnly || depVersion.downloadUrl.isBlank()) {
-                skippedDeps += info.title
+            }.getOrNull()
+            if (depVersion == null || depVersion.webOnly || depVersion.downloadUrl.isBlank()) {
+                missing += info.title
                 continue
             }
-            collect(pack, info, depVersion, depth + 1, seen, out)
+            out += info to depVersion
+            resolveDeps(pack, info, depVersion, depth + 1, seen, out, missing)
         }
     }
 

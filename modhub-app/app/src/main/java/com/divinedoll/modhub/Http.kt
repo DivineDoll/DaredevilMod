@@ -19,7 +19,7 @@ object Http {
         .addInterceptor { chain ->
             chain.proceed(
                 chain.request().newBuilder()
-                    .header("User-Agent", "DivineDoll/NexMods/0.3.0")
+                    .header("User-Agent", "DivineDoll/NexMods/0.3.1")
                     .build()
             )
         }
