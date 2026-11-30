@@ -1,26 +1,17 @@
 # NexMods
 
-Tu centro de mods para Minecraft, directo en el teléfono: encuentra, descarga y
-arma modpacks con contenido de **Modrinth** y **CurseForge**.
+App de Android para buscar y descargar mods, texturas, shaders y modpacks de **Modrinth** y **CurseForge**, y para armar, importar y exportar modpacks (`.mrpack`).
 
-## Qué puedes hacer
+## Qué hace
+- Busca en Modrinth, CurseForge o en ambos a la vez.
+- Muestra el loader (Fabric, Forge, NeoForge, Quilt) de cada versión.
+- Crea modpacks, los renombra, les añade mods (avisa de las dependencias) e importa `.mrpack` existentes.
+- Descarga a `Descargas/NexMods` y exporta a `.mrpack`.
 
-- **Explorar:** mods, texturas, shaders y modpacks, filtrando por versión de
-  Minecraft y por loader (Fabric, Forge, NeoForge, Quilt).
-- **Descargar:** cada archivo se guarda en `Descargas/NexMods/<tipo>/`.
-- **Armar modpacks:** añade archivos con el botón `+` (las dependencias obligatorias
-  se agregan solas), descarga el pack completo o expórtalo como `.mrpack`.
-- **Ajustes:** aquí va tu API key de CurseForge; Modrinth no necesita nada.
+## API key de CurseForge
+La API de CurseForge exige una key en cada petición (cabecera `x-api-key`). La app trae una integrada en `CurseForge.kt` (`DEFAULT_KEY`) para que funcione sin configurar nada. Si se agota su límite o se revoca, cada usuario puede poner la suya en **Ajustes** o cambiarla en el código. Se consigue gratis en https://console.curseforge.com.
 
-## CurseForge
-
-Hace falta una API key gratuita de https://console.curseforge.com. Se escribe en
-Ajustes y se guarda solo en el teléfono (no va en el repositorio). Algunos autores
-no permiten descargas fuera de CurseForge, y esos archivos pueden fallar.
+Modrinth no necesita key.
 
 ## Compilar
-
-El workflow `app` de GitHub Actions compila el APK optimizado (release) al subir
-cambios dentro de `modhub-app/`. Sale en Artifacts como `modhub-apk`.
-
-En local: `cd modhub-app && gradle assembleRelease` (Java 17, Gradle 8.9, Android SDK 34).
+GitHub Actions (workflow `app`) genera el APK como artifact `modhub-apk` en cada push a `modhub-app/**`.

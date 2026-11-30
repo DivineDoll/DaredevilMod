@@ -12,7 +12,10 @@ object CurseForge {
     private const val BASE = "https://api.curseforge.com/v1"
     private const val MINECRAFT = 432
 
-    var apiKey: String = ""
+    /** Key integrada para que la app funcione sin configurar nada. Se puede cambiar en Ajustes. */
+    const val DEFAULT_KEY = "\$2a\$10\$bL4bIL5pUWqfcO7KQtnMReakwtfHbNKh6v1uTpKlzhwoueEJQnPnm"
+
+    var apiKey: String = DEFAULT_KEY
 
     private fun headers() = mapOf("x-api-key" to apiKey, "Accept" to "application/json")
 

@@ -34,7 +34,9 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
 
     // ---------- Ajustes ----------
 
-    var cfKey by mutableStateOf(prefs.getString("cf_key", "") ?: "")
+    var cfKey by mutableStateOf(
+        (prefs.getString("cf_key", "") ?: "").ifBlank { CurseForge.DEFAULT_KEY }
+    )
         private set
 
     var cfTestResult by mutableStateOf<String?>(null)
@@ -42,9 +44,12 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
 
     /** Guarda la key quitando espacios, saltos de línea y comillas que se cuelan al pegar. */
     fun saveCfKey(key: String, silent: Boolean = false) {
-        cfKey = key.filter { !it.isWhitespace() && it != '"' && it != '\'' }
+        val clean = key.filter { !it.isWhitespace() && it != '"' && it != '\'' }
+        // Si se deja vacía o igual a la integrada, se vuelve a usar la integrada.
+        val custom = clean.isNotBlank() && clean != CurseForge.DEFAULT_KEY
+        cfKey = if (custom) clean else CurseForge.DEFAULT_KEY
         CurseForge.apiKey = cfKey
-        prefs.edit().putString("cf_key", cfKey).apply()
+        prefs.edit().putString("cf_key", if (custom) clean else "").apply()
         if (!silent) toast("API key guardada")
     }
 
@@ -316,6 +321,11 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
         persist(packs.filterNot { it.id == id })
         if (openPackId == id) openPackId = null
         if (targetPackId == id) targetPackId = null
+    }
+
+    fun renamePack(id: String, name: String) {
+        val n = name.trim()
+        if (n.isNotBlank()) updatePack(id) { it.copy(name = n) }
     }
 
     fun setLoaderVersion(id: String, value: String) {

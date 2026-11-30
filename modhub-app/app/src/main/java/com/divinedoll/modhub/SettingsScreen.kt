@@ -36,9 +36,10 @@ fun SettingsScreen(vm: AppViewModel) {
 
         Text("CurseForge", style = MaterialTheme.typography.titleMedium)
         Text(
-            "Modrinth funciona sin configurar nada. Para CurseForge necesitas una API key gratuita: " +
-                "entra a console.curseforge.com, crea una cuenta, abre «API keys» y copia la key " +
-                "completa (empieza con \$2a\$10\$). Se guarda solo en tu teléfono.",
+            "NexMods ya trae una key de CurseForge integrada, así que funciona sin configurar nada. " +
+                "Si deja de funcionar (por límite de uso), puedes poner la tuya: entra a " +
+                "console.curseforge.com, abre «API keys» y copia la key completa. " +
+                "Déjala vacía y pulsa Guardar para volver a la integrada.",
             style = MaterialTheme.typography.bodyMedium
         )
         OutlinedTextField(

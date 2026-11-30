@@ -22,6 +22,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
@@ -148,6 +149,21 @@ private fun CreatePackDialog(vm: AppViewModel, onClose: () -> Unit) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PackDetail(vm: AppViewModel, pack: Pack, onAddMods: (Pack) -> Unit) {
+    var renaming by remember { mutableStateOf(false) }
+    if (renaming) {
+        var text by remember { mutableStateOf(pack.name) }
+        AlertDialog(
+            onDismissRequest = { renaming = false },
+            title = { Text("Cambiar nombre") },
+            text = {
+                OutlinedTextField(value = text, onValueChange = { text = it }, singleLine = true, label = { Text("Nombre") })
+            },
+            confirmButton = {
+                TextButton(onClick = { vm.renamePack(pack.id, text); renaming = false }) { Text("Guardar") }
+            },
+            dismissButton = { TextButton(onClick = { renaming = false }) { Text("Cancelar") } }
+        )
+    }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(12.dp),
@@ -158,7 +174,14 @@ private fun PackDetail(vm: AppViewModel, pack: Pack, onAddMods: (Pack) -> Unit) 
                 IconButton(onClick = { vm.openPackId = null }) {
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, "Volver")
                 }
-                Text(pack.name, style = MaterialTheme.typography.titleLarge)
+                Text(
+                    pack.name,
+                    style = MaterialTheme.typography.titleLarge,
+                    modifier = Modifier.weight(1f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                IconButton(onClick = { renaming = true }) { Icon(Icons.Default.Edit, "Cambiar nombre") }
             }
         }
 
