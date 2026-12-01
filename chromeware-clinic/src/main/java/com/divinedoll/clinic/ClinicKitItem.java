@@ -60,7 +60,13 @@ public class ClinicKitItem extends Item {
 
         StructurePlaceSettings settings = new StructurePlaceSettings().setIgnoreEntities(true);
         // 2 = avisar a los clientes; 16 = no recalcular formas, para que la silla (dos mitades) no se deshaga.
-        template.get().placeInWorld(server, origin, origin, settings, server.getRandom(), 2 | 16);
+        boolean placed = template.get().placeInWorld(server, origin, origin, settings, server.getRandom(), 2 | 16);
+        if (!placed) {
+            if (player != null) {
+                player.displayClientMessage(Component.translatable("message.chromeware_clinic.missing"), true);
+            }
+            return InteractionResult.FAIL;
+        }
 
         if (player == null || !player.getAbilities().instabuild) {
             ctx.getItemInHand().shrink(1);
