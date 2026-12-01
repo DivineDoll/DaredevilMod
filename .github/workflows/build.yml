@@ -2,11 +2,11 @@ name: build
 
 on:
   push:
-    paths-ignore:
-      - "modhub-app/**"
-      - ".github/workflows/app.yml"
-      - "chromeware-clinic/**"
-      - ".github/workflows/clinic.yml"
+    paths:
+      - "src/**"
+      - "build.gradle"
+      - "settings.gradle"
+      - "gradle.properties"
   workflow_dispatch:
 
 jobs:
