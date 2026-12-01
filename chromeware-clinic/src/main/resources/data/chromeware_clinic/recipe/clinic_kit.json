@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    { "item": "chromeware:surgery_chair" },
+    { "item": "create:mechanical_arm" },
+    { "item": "create:depot" },
+    { "item": "create:precision_mechanism" },
+    { "item": "create:cogwheel" }
+  ],
+  "result": { "id": "chromeware_clinic:clinic_kit", "count": 1 }
+}

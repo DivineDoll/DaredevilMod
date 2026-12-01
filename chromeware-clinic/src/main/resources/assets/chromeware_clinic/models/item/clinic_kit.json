@@ -1,0 +1,4 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": { "layer0": "chromeware_clinic:item/clinic_kit" }
+}

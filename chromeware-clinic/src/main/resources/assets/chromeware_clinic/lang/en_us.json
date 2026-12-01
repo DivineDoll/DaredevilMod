@@ -1,0 +1,5 @@
+{
+  "item.chromeware_clinic.clinic_kit": "Clinic Kit",
+  "message.chromeware_clinic.no_space": "Not enough free space (%s x %s x %s)",
+  "message.chromeware_clinic.missing": "The clinic structure is missing"
+}

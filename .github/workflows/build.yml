@@ -5,6 +5,8 @@ on:
     paths-ignore:
       - "modhub-app/**"
       - ".github/workflows/app.yml"
+      - "chromeware-clinic/**"
+      - ".github/workflows/clinic.yml"
   workflow_dispatch:
 
 jobs:

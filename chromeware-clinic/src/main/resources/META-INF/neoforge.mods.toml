@@ -1,0 +1,41 @@
+modLoader = "javafml"
+loaderVersion = "[1,)"
+license = "MIT"
+
+[[mods]]
+modId = "chromeware_clinic"
+version = "1.0.0"
+displayName = "Chromeware Clinic"
+authors = "DivineDoll"
+description = '''
+Addon de Create: Chromeware. Añade el Kit de clínica: una estación de cirugía ya armada
+(silla, brazo mecánico, depósito y motor) que se coloca con un clic, sin construir nada.
+'''
+
+[[dependencies.chromeware_clinic]]
+modId = "neoforge"
+type = "required"
+versionRange = "[21.1.0,)"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.chromeware_clinic]]
+modId = "minecraft"
+type = "required"
+versionRange = "[1.21.1,1.22)"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.chromeware_clinic]]
+modId = "create"
+type = "required"
+versionRange = "[6.0.0,)"
+ordering = "AFTER"
+side = "BOTH"
+
+[[dependencies.chromeware_clinic]]
+modId = "chromeware"
+type = "required"
+versionRange = "[1.3.0,)"
+ordering = "AFTER"
+side = "BOTH"
